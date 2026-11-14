@@ -7,6 +7,7 @@ Cada linguagem foi escolhida pelo que resolve melhor:
 | `ai-gateway` | Node + TypeScript (Fastify) | 8081 | Só espera rede (LLMs): I/O concorrente, streaming e proxy fino. Único que conhece a chave de API. |
 | `rag` | Python (FastAPI) | 8082 | Embeddings, chunking e busca vetorial: o ecossistema de IA/dados é o mais maduro. |
 | `events-java` | Java 21 (Spring Boot) | 8083 | Backbone de eventos: cliente Kafka maduro, tipagem forte, ordem por chave e entrega idempotente. |
+| `collector` | Python (FastAPI + httpx + BeautifulSoup) | 8084 | Coleta de pesquisa em páginas públicas. Python tem as melhores ferramentas de extração de texto. Só deposita um `inbox.json`. |
 | `kafka` | apache/kafka (KRaft) | 29092 | Barramento de eventos, sem Zookeeper. |
 
 Fluxo previsto: `rag` -> `ai-gateway` -> provedor de LLM; eventos de domínio passam por `events-java` (Kafka).
@@ -31,10 +32,23 @@ curl -s localhost:8083/v1/events   -H 'content-type: application/json' -d '{"typ
 curl -s localhost:8083/v1/events/recent
 ```
 
+## Coletor de pesquisa (raspagem responsável)
+
+Plano e regras em [12-feature-web-research-collector.md](../docs/plan/12-feature-web-research-collector.md).
+
+```
+COLLECTOR_ALLOWED_HOSTS="example.com,*.exemplo.org" docker compose up -d collector
+curl -s localhost:8084/v1/collect -H 'content-type: application/json' -d '{"urls":["https://example.com/"]}'
+curl -s localhost:8084/v1/inbox     # ou abra services/inbox/inbox.json
+```
+
+Sem `COLLECTOR_ALLOWED_HOSTS` o coletor **nega tudo**. No Windows, se `docker compose --build` falhar com
+"additional privileges requested", construa com `docker build -t superapp-services-collector ./collector`.
+
 ## Testes sem Docker
 
 - `ai-gateway`: `npm install && npm test`
-- `rag`: `pip install -r requirements.txt && pytest`
+- `rag` e `collector`: `pip install -r requirements.txt && pytest`
 - `events-java`: `mvn test` (ou via Docker: `docker build ./events-java`)
 
 ## O que é casca (e o que falta)

@@ -47,6 +47,16 @@ services:
     ports:
       - "127.0.0.1:8081:8081"
 
+  collector: # Python: coleta pública educada (robots.txt, lista de domínios) -> inbox.json
+    build: ./collector
+    environment:
+      # Vazio = nada é permitido. Liste só o que você pode e quer coletar.
+      COLLECTOR_ALLOWED_HOSTS: ${COLLECTOR_ALLOWED_HOSTS:-}
+    volumes:
+      - ./inbox:/srv/inbox
+    ports:
+      - "127.0.0.1:8084:8084"
+
   rag: # Python: ingestão, embeddings e busca vetorial
     build: ./rag
     environment:
