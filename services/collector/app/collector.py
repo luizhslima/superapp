@@ -68,6 +68,15 @@ class Collector:
             return r
         raise Blocked("redirecionamentos demais")
 
+    async def fetch(self, url: str, allowed_types: tuple) -> Raw:
+        """Busca uma URL com todas as regras (lista, IP, robots, ritmo). Levanta Blocked."""
+        r = await self._get(url)
+        if r.status != 200:
+            raise Blocked(f"resposta {r.status}")
+        if r.content_type not in allowed_types:
+            raise Blocked("tipo de conteúdo não suportado")
+        return r
+
     async def collect_one(self, url: str) -> dict:
         item = {
             "url": url,

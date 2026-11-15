@@ -46,7 +46,7 @@ class Inbox:
             line = " ¦ ".join(
                 [
                     url,
-                    str(it.get("fetched_at", ""))[:10],
+                    str(it.get("published") or it.get("fetched_at", ""))[:10],
                     _flat(it.get("title", ""), 100),
                     _flat(it.get("text", ""), 200),
                 ]

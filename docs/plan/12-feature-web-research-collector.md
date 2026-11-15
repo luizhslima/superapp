@@ -32,7 +32,7 @@ Verificado também contra um site real (TLS com IP fixado) e com URLs barradas (
 ## Limites conhecidos (próximos passos)
 
 - Sem renderização de JavaScript (páginas dinâmicas): avaliar Playwright num contêiner à parte, só se um caso real exigir.
-- Sem busca por palavra-chave: hoje recebe URLs. Próximo: fontes por API oficial (ex.: busca própria como SearXNG, RSS, Hacker News API).
+- Fontes oficiais (feitas em 2026-11-15, `POST /v1/search`): **Hacker News** (API pública de busca, domínio `hn.algolia.com`) e **feeds RSS/Atom** (domínio do feed), com filtro por palavras. Preferíveis a raspar HTML. Feeds com DTD são recusados (`defusedxml`: sem entidades externas nem bomba de entidades); links precisam ser `https`; o `robots.txt` continua valendo (o feed do próprio HN, por exemplo, é recusado por ele). Falta: busca própria (ex.: SearXNG), Reddit só por API oficial com acordo, e mais fontes (Lobsters, Stack Exchange API).
 - Sem execução periódica (`Tick`): rodar sob demanda; agendador depois do uso real.
 - Sem extração por LLM nem classificação de "relato de dor": entra com o `ai-gateway` (schema fixo, revisão humana antes de virar candidato).
 - Importação **por colagem** (feita, D5): o coletor exporta texto em `GET /v1/inbox/export`, e a tela **Sinais** do `discovery` importa, evita repetidos e deixa "Virar evidência" (força 1). Importar por arquivo/clique direto exige uma permissão nova do host (diálogo de arquivo para mini-app): fica para depois, se a colagem incomodar. Sinais **não** viram candidatos a entrevista sozinhos: a decisão é humana.

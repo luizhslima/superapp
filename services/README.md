@@ -39,6 +39,8 @@ Plano e regras em [12-feature-web-research-collector.md](../docs/plan/12-feature
 ```
 COLLECTOR_ALLOWED_HOSTS="example.com,*.exemplo.org" docker compose up -d collector
 curl -s localhost:8084/v1/collect -H 'content-type: application/json' -d '{"urls":["https://example.com/"]}'
+curl -s localhost:8084/v1/search -H "content-type: application/json" -d "{\"source\":\"hn\",\"query\":\"month end close\"}"   # exige hn.algolia.com na lista
+curl -s localhost:8084/v1/search -H "content-type: application/json" -d "{\"source\":\"rss\",\"feed_url\":\"https://blog.exemplo.org/feed\",\"query\":\"fechamento\"}"
 curl -s localhost:8084/v1/inbox     # ou abra services/inbox/inbox.json
 curl -s localhost:8084/v1/inbox/export   # texto para colar na tela "Sinais" do app discovery
 ```
