@@ -1,6 +1,6 @@
 # Feature: ferramentas de apoio à criação de startups (fase 1: Discovery)
 
-**Status:** D0 a D3 feitos (2026-11-12/13): `miniapps/discovery` tem Território, Hipóteses, Entrevistas, Roteiro, Evidências, Decisões e Painel; falta o D4 (exportar Markdown e uso real).
+**Status:** D0 a D3 feitos (2026-11-12/13): `miniapps/discovery` tem Território, Hipóteses, Entrevistas, Roteiro, Evidências, Decisões e Painel; D5 (aba Sinais: importar o inbox do coletor por colagem) feito em 2026-11-15; falta o D4 (exportar Markdown e uso real).
 **Pesquisa de base:** [docs/research/](../research/)
 ([Customer Discovery B2B e stack open source](../research/customer-discovery-b2b-e-stack-opensource.md),
 [literatura sobre IA e ciclo de validação](../research/literatura-ia-e-ciclo-de-validacao.md)).

@@ -1,6 +1,6 @@
 # Feature: coleta de pesquisa na internet (raspagem responsável)
 
-- **Status**: casca feita em 2026-11-14 (serviço `collector` em [`services/collector`](../../services/collector)). Faz parte da trilha B do [Discovery](11-feature-startup-toolkit-discovery.md) (B1: coletor com arquivo de entrada).
+- **Status**: casca feita em 2026-11-14; importação no `discovery` (D5, tela Sinais) em 2026-11-15 (serviço `collector` em [`services/collector`](../../services/collector)). Faz parte da trilha B do [Discovery](11-feature-startup-toolkit-discovery.md) (B1: coletor com arquivo de entrada).
 - **Objetivo**: reunir sinais públicos (relatos, discussões, páginas de concorrentes) para alimentar hipóteses e candidatos a entrevista, **sem dar rede ao app que guarda as fichas**.
 
 ## Decisões
@@ -35,7 +35,7 @@ Verificado também contra um site real (TLS com IP fixado) e com URLs barradas (
 - Sem busca por palavra-chave: hoje recebe URLs. Próximo: fontes por API oficial (ex.: busca própria como SearXNG, RSS, Hacker News API).
 - Sem execução periódica (`Tick`): rodar sob demanda; agendador depois do uso real.
 - Sem extração por LLM nem classificação de "relato de dor": entra com o `ai-gateway` (schema fixo, revisão humana antes de virar candidato).
-- **Importação no `discovery`** (botão "Importar inbox" que vira candidatos a entrevista) ainda não existe: item D5.
+- Importação **por colagem** (feita, D5): o coletor exporta texto em `GET /v1/inbox/export`, e a tela **Sinais** do `discovery` importa, evita repetidos e deixa "Virar evidência" (força 1). Importar por arquivo/clique direto exige uma permissão nova do host (diálogo de arquivo para mini-app): fica para depois, se a colagem incomodar. Sinais **não** viram candidatos a entrevista sozinhos: a decisão é humana.
 - Sem autenticação entre serviços; portas só em `127.0.0.1`.
 
 ## Responsabilidade

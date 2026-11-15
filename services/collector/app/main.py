@@ -4,7 +4,8 @@ from __future__ import annotations
 import os
 from typing import List
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from .collector import Collector, Settings
@@ -37,6 +38,12 @@ async def collect(body: CollectIn) -> dict:
     added = inbox.add(items)
     summary = [{k: i[k] for k in ("url", "status", "reason", "redacted")} for i in items]
     return {"added": added, "items": summary}
+
+
+@app.get("/v1/inbox/export", response_class=PlainTextResponse)
+def export_inbox(limit: int = Query(default=12, ge=1, le=30)) -> str:
+    """Texto para colar na tela Sinais do app `discovery` (importação por clique)."""
+    return inbox.export_text(limit)
 
 
 @app.get("/v1/inbox")

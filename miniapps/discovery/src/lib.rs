@@ -17,6 +17,7 @@ const MAX_T: usize = 5;
 const MAX_I: usize = 200;
 const MAX_V: usize = 500;
 const MAX_D: usize = 100;
+const MAX_S: usize = 200;
 const MSG_RO: &str = "Dados de uma versão mais nova do app: somente leitura.";
 
 // ---------------------------------------------------------------- modelo
@@ -92,6 +93,7 @@ enum Col {
     I,
     V,
     D,
+    S,
 }
 
 impl Col {
@@ -102,6 +104,7 @@ impl Col {
             Col::I => 'i',
             Col::V => 'v',
             Col::D => 'd',
+            Col::S => 's',
         }
     }
     fn max(self) -> usize {
@@ -111,6 +114,7 @@ impl Col {
             Col::I => MAX_I,
             Col::V => MAX_V,
             Col::D => MAX_D,
+            Col::S => MAX_S,
         }
     }
     fn nome(self) -> &'static str {
@@ -120,6 +124,7 @@ impl Col {
             Col::I => "entrevistas",
             Col::V => "evidências",
             Col::D => "decisões",
+            Col::S => "sinais",
         }
     }
     fn de_id(id: &str) -> Option<Col> {
@@ -129,6 +134,7 @@ impl Col {
             'i' => Some(Col::I),
             'v' => Some(Col::V),
             'd' => Some(Col::D),
+            's' => Some(Col::S),
             _ => None,
         }
     }
@@ -261,7 +267,7 @@ fn apagar(c: Col, id: &str) -> Result<(), String> {
 /// Reparo da abertura: tira do índice ids sem registro e reinclui órfãos (1..=seq).
 fn reparar() -> Result<(), String> {
     let meta: Meta = ler("meta").unwrap_or_default();
-    for c in [Col::T, Col::H, Col::I, Col::V, Col::D] {
+    for c in [Col::T, Col::H, Col::I, Col::V, Col::D, Col::S] {
         let antes = indice(c);
         let mut idx: Vec<String> = antes
             .iter()
@@ -291,6 +297,7 @@ enum Rascunho {
     I(Entrevista),
     V(Evidencia),
     D(Decisao),
+    S(String),
 }
 
 struct Ctx {
@@ -363,13 +370,14 @@ fn lista_da(tela: &str) -> &'static str {
         "form-h" => "hipoteses",
         "form-v" => "evidencias",
         "form-d" => "decisoes",
+        "form-s" => "sinais",
         _ => "entrevistas",
     }
 }
 
 fn clique(ui: &mut Ui, ctx: &mut Ctx, id: &str, values: &Valores) {
     match id {
-        "nav-home" | "nav-t" | "nav-h" | "nav-i" | "nav-v" | "nav-d" | "nav-p" | "nav-r" => {
+        "nav-home" | "nav-t" | "nav-h" | "nav-i" | "nav-v" | "nav-d" | "nav-p" | "nav-r" | "nav-s" => {
             ui.tela = match id {
                 "nav-home" => "inicio",
                 "nav-t" => "territorios",
@@ -378,6 +386,7 @@ fn clique(ui: &mut Ui, ctx: &mut Ctx, id: &str, values: &Valores) {
                 "nav-v" => "evidencias",
                 "nav-d" => "decisoes",
                 "nav-p" => "painel",
+                "nav-s" => "sinais",
                 _ => "roteiro",
             }
             .into();
@@ -408,6 +417,7 @@ fn clique(ui: &mut Ui, ctx: &mut Ctx, id: &str, values: &Valores) {
                     "hipoteses" => "form-h",
                     "evidencias" => "form-v",
                     "decisoes" => "form-d",
+                    "sinais" => "form-s",
                     _ => "form-i",
                 }
                 .into();
@@ -422,16 +432,25 @@ fn clique(ui: &mut Ui, ctx: &mut Ctx, id: &str, values: &Valores) {
         "sim" => remover(ui, ctx),
         outro => {
             if let Some(alvo) = outro.strip_prefix("ab-") {
-                if let Some(c) = Col::de_id(alvo) {
+                if let Some(c) = Col::de_id(alvo).filter(|c| *c != Col::S) {
                     ui.tela = match c {
                         Col::T => "form-t",
                         Col::H => "form-h",
                         Col::I => "form-i",
                         Col::V => "form-v",
                         Col::D => "form-d",
+                        Col::S => unreachable!(),
                     }
                     .into();
                     ui.sel = alvo.into();
+                }
+            } else if let Some(alvo) = outro.strip_prefix("ev-") {
+                if ctx.somente_leitura {
+                    ctx.aviso = Some(MSG_RO.into());
+                } else if let Some(e) = evidencia_do_sinal(alvo) {
+                    ctx.rascunho = Rascunho::V(e);
+                    ui.tela = "form-v".into();
+                    ui.sel.clear();
                 }
             } else if let Some(alvo) = outro.strip_prefix("rm-") {
                 if ctx.somente_leitura {
@@ -454,6 +473,7 @@ impl Ui {
                 Some(Col::H) => "form-h",
                 Some(Col::V) => "form-v",
                 Some(Col::D) => "form-d",
+                Some(Col::S) => "form-s",
                 _ => "form-i",
             }
             .into(),
@@ -517,6 +537,7 @@ fn salvar(ui: &mut Ui, ctx: &mut Ctx, values: &Valores) {
                 r
             }
         }
+        "form-s" => importar_sinais(ctx, values, agora),
         "form-v" => salvar_evidencia(&ui.sel, ctx, values, novo, agora),
         "form-d" => salvar_decisao(&ui.sel, ctx, values, novo, agora),
         "form-i" => {
@@ -592,6 +613,7 @@ fn remover(ui: &mut Ui, ctx: &mut Ctx) {
         Col::I => remover_entrevista(&id),
         Col::V => apagar(Col::V, &id),
         Col::D => apagar(Col::D, &id),
+        Col::S => apagar(Col::S, &id),
     };
     if let Err(e) = r {
         ctx.aviso = Some(e);
@@ -602,6 +624,7 @@ fn remover(ui: &mut Ui, ctx: &mut Ctx) {
         Col::I => "entrevistas",
         Col::V => "evidencias",
         Col::D => "decisoes",
+        Col::S => "sinais",
     }
     .into();
     ui.sel.clear();
@@ -622,6 +645,7 @@ fn nav() -> Node {
             ui::button("nav-d", "Decisões"),
             ui::button("nav-p", "Painel"),
             ui::button("nav-r", "Roteiro"),
+            ui::button("nav-s", "Sinais"),
         ]),
     ])
 }
@@ -946,6 +970,7 @@ fn tela_confirma(sel: &str) -> Vec<Node> {
         Some(Col::H) => "a hipótese (as entrevistas continuam; só perdem a ligação)",
         Some(Col::V) => "a evidência",
         Some(Col::D) => "a decisão",
+        Some(Col::S) => "o sinal",
         _ => "a entrevista, a sua ficha e as evidências que a citam como fonte",
     };
     vec![
@@ -977,6 +1002,8 @@ fn tela(u: &Ui, ctx: &Ctx) -> Node {
         "evidencias" => tela_evidencias(u),
         "decisoes" => tela_decisoes(u),
         "painel" => tela_painel(),
+        "sinais" => tela_sinais(u),
+        "form-s" => ficha_importar(&ctx.rascunho),
         "form-v" => ficha_evidencia(&u.sel, &ctx.rascunho),
         "form-d" => ficha_decisao(&u.sel, &ctx.rascunho),
         "form-t" => ficha_territorio(&u.sel, &ctx.rascunho),
@@ -988,6 +1015,161 @@ fn tela(u: &Ui, ctx: &Ctx) -> Node {
     let mut raiz = ui::stack(f);
     dicas(&mut raiz);
     raiz
+}
+
+// ---------------------------------------------------------------- D5: sinais (inbox do coletor)
+
+/// Separador do texto exportado pelo coletor (`GET /v1/inbox/export`): improvável em títulos.
+const SEP: char = '¦';
+/// Linhas lidas por importação (o campo de texto aceita 4000 caracteres).
+const MAX_LINHAS_IMPORT: usize = 30;
+
+/// Um indício vindo da internet. É dado não confiável: só aparece como texto, nunca vira link
+/// nem instrução. Não prova nada sozinho: confirme conversando (passo 4).
+#[derive(Serialize, Deserialize, Default, Clone)]
+#[serde(default)]
+struct Sinal {
+    fonte: String,
+    coletado: String,
+    titulo: String,
+    trecho: String,
+    em: u64,
+}
+
+fn url_valida(s: &str) -> bool {
+    s.starts_with("https://")
+        && s.len() <= 300
+        && s.len() > "https://".len()
+        && !s.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
+/// Lê o texto colado. Devolve os sinais válidos e quantas linhas foram ignoradas (inválidas ou
+/// repetidas: o mesmo endereço nunca entra duas vezes).
+fn ler_sinais(texto: &str, ja_tenho: &HashSet<String>, agora: u64) -> (Vec<Sinal>, usize) {
+    let mut vistos: HashSet<String> = ja_tenho.clone();
+    let mut ok = Vec::new();
+    let mut ignoradas = 0;
+    for l in texto.replace("\r\n", "\n").lines().take(MAX_LINHAS_IMPORT) {
+        if l.trim().is_empty() {
+            continue;
+        }
+        let p: Vec<&str> = l.split(SEP).map(str::trim).collect();
+        let fonte = linha(p[0], 300);
+        let coletado = p.get(1).map(|d| linha(d, 10)).unwrap_or_default();
+        if !url_valida(&fonte)
+            || vistos.contains(&fonte)
+            || (!coletado.is_empty() && !data_valida(&coletado))
+        {
+            ignoradas += 1;
+            continue;
+        }
+        vistos.insert(fonte.clone());
+        ok.push(Sinal {
+            fonte,
+            coletado,
+            titulo: linha(p.get(2).copied().unwrap_or(""), 120),
+            trecho: linha(p.get(3).copied().unwrap_or(""), 500),
+            em: agora,
+        });
+    }
+    (ok, ignoradas)
+}
+
+fn importar_sinais(ctx: &mut Ctx, values: &Valores, agora: u64) -> Result<(), String> {
+    let texto = longo(v(values, "f-colar"), 4000);
+    let ja: HashSet<String> = indice(Col::S)
+        .iter()
+        .filter_map(|id| ler::<Sinal>(id).map(|s| s.fonte))
+        .collect();
+    let (novos, ignoradas) = ler_sinais(&texto, &ja, agora);
+    if novos.is_empty() {
+        ctx.rascunho = Rascunho::S(texto);
+        return Err(
+            "Nenhuma linha válida. Cada linha: endereço https ¦ data ¦ título ¦ trecho (veja o exemplo).".into(),
+        );
+    }
+    let mut entrou = 0;
+    for s in &novos {
+        if let Err(e) = criar(Col::S, s) {
+            ctx.aviso = Some(format!("Importados {entrou}; parou: {e}"));
+            return Ok(());
+        }
+        entrou += 1;
+    }
+    ctx.aviso = Some(format!(
+        "Importados {entrou} sinal(is); {ignoradas} linha(s) ignorada(s) (inválidas ou repetidas)."
+    ));
+    Ok(())
+}
+
+fn ficha_importar(r: &Rascunho) -> Vec<Node> {
+    let colado = match r {
+        Rascunho::S(t) => t.clone(),
+        _ => String::new(),
+    };
+    vec![
+        ui::heading("Importar sinais"),
+        ui::text("No coletor, abra o endereço /v1/inbox/export, copie o texto e cole abaixo. Cada linha tem: endereço ¦ data ¦ título ¦ trecho."),
+        ui::textarea("f-colar", "Texto do coletor (até 4000 caracteres)", colado),
+        botoes_ficha(),
+    ]
+}
+
+fn tela_sinais(u: &Ui) -> Vec<Node> {
+    let mut f = vec![ui::text(
+        "Sinais: páginas públicas coletadas pelo serviço coletor. São indícios, não provas: o texto vem da internet e pode estar errado. Se um sinal sustenta uma hipótese, vire evidência (força 1) e confirme conversando.",
+    )];
+    let idx = indice(Col::S);
+    let (p, ini, ultima) = pagina(idx.len(), u.pag);
+    f.push(ui::row(vec![ui::button("novo", "Importar sinais")]));
+    if idx.is_empty() {
+        f.push(ui::text("Nenhum sinal ainda. Rode o coletor e importe o resultado."));
+        return f;
+    }
+    let linhas = idx
+        .iter()
+        .skip(ini)
+        .take(PAGINA)
+        .filter_map(|id| {
+            let s: Sinal = ler(id)?;
+            let (ev, rm) = (format!("ev-{id}"), format!("rm-{id}"));
+            let texto = corta(
+                &format!(
+                    "{id} · {} · {} · {} · {}",
+                    if s.coletado.is_empty() { "sem data" } else { &s.coletado },
+                    corta(&s.titulo, 50),
+                    corta(&s.trecho, 70),
+                    corta(&s.fonte, 50)
+                ),
+                200,
+            );
+            Some(ui::item(texto, None, &[(&ev, "Virar evidência"), (&rm, "Remover")]))
+        })
+        .collect();
+    f.push(ui::action_list(linhas));
+    if ultima > 0 {
+        let mut nav = vec![];
+        if p > 0 {
+            nav.push(ui::button("pag-ant", "Anterior"));
+        }
+        nav.push(ui::text(format!("Página {} de {}", p + 1, ultima + 1)));
+        if p < ultima {
+            nav.push(ui::button("pag-prox", "Próxima"));
+        }
+        f.push(ui::row(nav));
+    }
+    f
+}
+
+/// "Virar evidência": abre a ficha de evidência já preenchida (fonte = endereço, força 1).
+fn evidencia_do_sinal(id: &str) -> Option<Evidencia> {
+    let s: Sinal = ler(id)?;
+    Some(Evidencia {
+        fonte: s.fonte,
+        resumo: corta(&if s.trecho.is_empty() { s.titulo } else { s.trecho }, 500),
+        forca: 1,
+        ..Evidencia::default()
+    })
 }
 
 // ---------------------------------------------------------------- D3: evidências, decisões, painel
@@ -1588,6 +1770,7 @@ const EXEMPLOS: &[(&str, &str)] = &[
         "ex.: isso acontece todo mês? quem aprova o orçamento?",
     ),
     ("f-fonte", "ex.: i3 (a entrevista) ou o link de onde veio"),
+    ("f-colar", "ex.: https://site.com/post ¦ 2026-11-14 ¦ Título ¦ Trecho"),
     (
         "f-resumo",
         "ex.: levou 3 dias e refez a conciliação duas vezes",
@@ -1627,6 +1810,7 @@ fn ajuda_form(tela: &str) -> Option<&'static str> {
         "form-h" => "Dica: escreva algo que possa estar ERRADO, como \"fechar o mês leva dias por conferência manual\". Depois você procura provas a favor e contra.",
         "form-i" => "Dica: preencha logo depois da conversa. Fato = o que a pessoa contou. Interpretação = o que você acha. Use um código (P1, P2), não o nome. Só o código é obrigatório.",
         "form-v" => "Dica: uma evidência é UM fato com fonte. Vale mais quanto mais a pessoa se comprometeu (tentou resolver, testou, pagou). Marque \"contrária\" se ela desmente a hipótese.",
+        "form-s" => "Dica: sinais são pistas, não provas. Importe, leia e só então decida quais viram evidência (força 1) ou entrevista.",
         "form-d" => "Dica: decida olhando o Painel. Não precisa estar certo: precisa estar escrito, com o motivo e o próximo experimento.",
         _ => return None,
     })
@@ -1721,6 +1905,7 @@ fn tela_inicio() -> Vec<Node> {
         "Evidência: um fato com fonte ligado a uma hipótese. A força vai de 1 (reclamação pública) a 7 (pagamento).",
         "Empresa independente: empresas diferentes entre si. Dez falas da mesma empresa contam como uma.",
         "Decisão: o que você faz com o que descobriu, e por quê.",
+        "Sinal: pista vinda da internet (via coletor). Não prova nada sozinha; vira evidência de força 1 se sustentar uma hipótese.",
     ]));
 
     f.push(ui::heading("Exemplo para se inspirar"));

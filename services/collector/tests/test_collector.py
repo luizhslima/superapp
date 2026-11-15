@@ -156,6 +156,39 @@ async def test_rejects_binary_and_non_200():
     assert (await c.collect_one("https://exemplo.com/err"))["status"] == "blocked"
 
 
+# ---------- exportação para o app
+
+
+def test_export_text_format_limits_and_sanitizing(tmp_path):
+    box = Inbox(str(tmp_path))
+    box.add(
+        [
+            {"status": "ok", "sha256": "a", "url": "https://x.com/a", "fetched_at": "2026-11-14T10:00:00+00:00",
+             "title": "Tí¦tulo\nquebrado", "text": "corpo " * 100},
+            {"status": "ok", "sha256": "b", "url": "https://x.com/b c", "fetched_at": "2026-11-14T10:00:00+00:00",
+             "title": "url com espaço", "text": "x"},
+            {"status": "ok", "sha256": "c", "url": "https://x.com/c", "fetched_at": "2026-11-15T10:00:00+00:00",
+             "title": "novo", "text": "t"},
+        ]
+    )
+    out = box.export_text()
+    lines = out.split("\n")
+    assert len(lines) == 2  # a URL com espaço fica de fora
+    assert lines[0] == "https://x.com/c ¦ 2026-11-15 ¦ novo ¦ t"  # mais novo primeiro
+    a = lines[1].split(" ¦ ")
+    assert len(a) == 4 and a[2] == "Tí tulo quebrado" and len(a[3]) <= 200
+    assert len(box.export_text(limit=1).split("\n")) == 1
+
+
+def test_export_respects_char_budget(tmp_path):
+    box = Inbox(str(tmp_path))
+    box.add([{"status": "ok", "sha256": str(n), "url": f"https://x.com/{n}",
+              "fetched_at": "2026-11-14T10:00:00+00:00", "title": "t" * 100, "text": "y" * 200}
+             for n in range(40)])
+    out = box.export_text(limit=30)
+    assert len(out) <= 3900 and len(out.split("\n")) < 30
+
+
 # ---------- inbox
 
 

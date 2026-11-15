@@ -40,7 +40,10 @@ Plano e regras em [12-feature-web-research-collector.md](../docs/plan/12-feature
 COLLECTOR_ALLOWED_HOSTS="example.com,*.exemplo.org" docker compose up -d collector
 curl -s localhost:8084/v1/collect -H 'content-type: application/json' -d '{"urls":["https://example.com/"]}'
 curl -s localhost:8084/v1/inbox     # ou abra services/inbox/inbox.json
+curl -s localhost:8084/v1/inbox/export   # texto para colar na tela "Sinais" do app discovery
 ```
+
+Fluxo: coletar -> abrir `/v1/inbox/export` no navegador -> copiar -> no app `discovery`, aba **Sinais** -> **Importar sinais** -> colar.
 
 Sem `COLLECTOR_ALLOWED_HOSTS` o coletor **nega tudo**. No Windows, se `docker compose --build` falhar com
 "additional privileges requested", construa com `docker build -t superapp-services-collector ./collector`.

@@ -20,12 +20,13 @@ Este documento fixa **o que se guarda e como**, antes de escrever o mini-app.
 |---|---|
 | `meta` | `{"schema":1,"seq":N}`: versão do esquema e contador de ids |
 | `ui` | `{"tela":"entrevistas","sel":"i7","filtro":"h2"}`: tela atual, item aberto e filtro |
-| `idx:t` `idx:h` `idx:i` `idx:v` `idx:d` | lista de ids de cada coleção, em ordem de criação (`["h1","h4"]`) |
+| `idx:t` `idx:h` `idx:i` `idx:v` `idx:d` `idx:s` | lista de ids de cada coleção, em ordem de criação (`["h1","h4"]`) |
 | `t1`, `t2`... | território (a chave é o próprio id) |
 | `h3`... | hipótese |
 | `i4`... | entrevista (ficha) |
 | `v5`... | evidência (D3) |
 | `d6`... | decisão (D3) |
+| `s7`... | sinal importado do coletor (D5) |
 
 Ids: prefixo da coleção + número de `meta.seq` (`h1`, `i7`, ...). Nunca reaproveitados.
 `em`: milissegundos Unix (permissão `clock`), data de criação. Papel e canal são guardados como códigos (`executor`, `indicacao`...) e mostrados com rótulos em português.
@@ -58,6 +59,15 @@ Escala de força (do doc de pesquisa): 1 reclamação pública · 2 entrevista d
 **Decisão** `d<n>` (máx. 100): `t` (território), `h` (hipóteses consideradas), `escolha`
 (`avancar` | `restringir` | `reformular` | `abandonar`), `porque` (≤ 1000), `proximo` (próximo
 experimento, ≤ 500), `em`.
+
+**Sinal** `s<n>` (máx. 200, D5): `fonte` (endereço `https`, ≤ 300, único: não entra duas vezes), `coletado`
+(texto `AAAA-MM-DD`, opcional), `titulo` (≤ 120), `trecho` (≤ 500), `em`. Vem do coletor
+(`services/collector`, [plano](../plan/12-feature-web-research-collector.md)) **por colagem**: o app não lê
+arquivos nem tem rede. Cada linha do texto colado é `endereço ¦ data ¦ título ¦ trecho`; linhas inválidas
+(não `https`, data errada, repetidas) são ignoradas e só as 30 primeiras de cada colagem são lidas.
+É **dado não confiável**: aparece só como texto (nunca link nem instrução) e não entra no painel.
+"Virar evidência" abre a ficha de evidência preenchida (fonte = endereço, força 1); remover o sinal não
+remove a evidência criada. A coleção é aditiva: o `schema` continua 1 (versões antigas ignoram `idx:s`).
 
 ## O que o painel calcula (nada disso é gravado)
 

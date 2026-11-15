@@ -13,6 +13,12 @@ from typing import List
 MAX_ITEMS = 500
 
 
+def _flat(value: object, max_chars: int) -> str:
+    """Uma linha só, sem o separador do formato e sem caracteres de controle."""
+    s = "".join(" " if (c.isspace() or not c.isprintable() or c == "¦") else c for c in str(value))
+    return " ".join(s.split())[:max_chars]
+
+
 class Inbox:
     def __init__(self, directory: str) -> None:
         self.dir = directory
@@ -25,6 +31,31 @@ class Inbox:
             return data.get("items", []) if data.get("version") == 1 else []
         except (OSError, ValueError):
             return []
+
+    def export_text(self, limit: int = 12, max_chars: int = 3900) -> str:
+        """Texto compacto para colar no app (`url ¦ data ¦ título ¦ trecho`, uma linha por item).
+
+        Mais novos primeiro; para antes de passar de `max_chars` (o campo do app aceita 4000).
+        """
+        lines: List[str] = []
+        used = 0
+        for it in reversed(self.load()):
+            url = str(it.get("url", ""))
+            if not url.startswith("https://") or len(url) > 300 or any(c.isspace() for c in url):
+                continue
+            line = " ¦ ".join(
+                [
+                    url,
+                    str(it.get("fetched_at", ""))[:10],
+                    _flat(it.get("title", ""), 100),
+                    _flat(it.get("text", ""), 200),
+                ]
+            )
+            if used + len(line) + 1 > max_chars or len(lines) >= limit:
+                break
+            lines.append(line)
+            used += len(line) + 1
+        return "\n".join(lines)
 
     def add(self, items: List[dict]) -> int:
         """Acrescenta só itens ok e novos (por sha256). Devolve quantos entraram."""
